@@ -409,9 +409,11 @@ class CanvasCredentialMiddleware:
                 allowed_keys = config.mcp_access_keys
                 if allowed_keys:
                     presented = headers.get(b"x-mcp-access-key", b"").decode("utf-8", errors="ignore").strip()
+                    authorization = headers.get(b"authorization", b"").decode("utf-8", errors="ignore").strip()
+                    bearer_key = authorization[7:].strip() if authorization[:7].lower() == "bearer " else ""
                     query = parse_qs(scope.get("query_string", b"").decode("ascii", errors="ignore"))
                     query_key = (query.get("key") or query.get("token") or [""])[0].strip()
-                    if not (_access_key_ok(presented, allowed_keys) or _access_key_ok(query_key, allowed_keys)):
+                    if not any(_access_key_ok(candidate, allowed_keys) for candidate in (presented, bearer_key, query_key)):
                         await _send_json_error(send, 401, "Invalid or missing MCP access key")
                         return
 
